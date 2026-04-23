@@ -1,0 +1,389 @@
+<style>
+  /* 遊戲專屬樣式 */
+  #ocean-game-app {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #e0f7fa;
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+    color: #333;
+    position: relative;
+    overflow: hidden;
+    min-height: 400px;
+  }
+  #ocean-game-app h2 {
+    color: #007bb5;
+    text-align: center;
+    margin-top: 0;
+    border-bottom: 2px solid #b2ebf2;
+    padding-bottom: 10px;
+  }
+  .story-en {
+    font-size: 1.15em;
+    font-weight: bold;
+    color: #004d40;
+    line-height: 1.5;
+    margin-bottom: 10px;
+  }
+  .story-zh {
+    font-size: 1em;
+    color: #555;
+    line-height: 1.6;
+    margin-bottom: 20px;
+  }
+  .choice-btn {
+    display: block;
+    width: 100%;
+    background-color: #00838f;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 12px;
+    font-size: 1em;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.1s;
+    line-height: 1.4;
+  }
+  .choice-btn:hover { background-color: #006064; }
+  .choice-btn:active { transform: scale(0.98); }
+  .choice-btn:disabled {
+    background-color: #9e9e9e;
+    cursor: not-allowed;
+    transform: none;
+  }
+  .playing-audio {
+    background-color: #f39c12 !important; /* 朗讀時變成橘色 */
+  }
+  
+  /* 歷程回顧專屬樣式 */
+  .history-log {
+    background-color: #f5f5f5;
+    border-left: 5px solid #007bb5;
+    padding: 15px;
+    margin-top: 20px;
+    border-radius: 6px;
+    font-size: 0.95em;
+    box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+  }
+  .history-log ul {
+    padding-left: 20px;
+    margin-top: 10px;
+    margin-bottom: 0;
+  }
+  .history-log li {
+    margin-bottom: 12px;
+    line-height: 1.4;
+  }
+  
+  /* Padlet 任務專屬樣式 */
+  .padlet-mission {
+    background-color: #fff9c4;
+    border-left: 5px solid #ffb300;
+    padding: 15px;
+    margin-top: 20px;
+    border-radius: 6px;
+    font-size: 0.95em;
+  }
+  .padlet-link-btn {
+    display: inline-block;
+    background-color: #e91e63;
+    color: white !important;
+    text-decoration: none;
+    padding: 10px 15px;
+    border-radius: 6px;
+    font-weight: bold;
+    margin-top: 10px;
+  }
+  
+  /* 起始畫面蓋板 */
+  #start-overlay {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background-color: rgba(224, 247, 250, 0.95);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 10;
+  }
+  #start-btn {
+    background-color: #e91e63;
+    color: white;
+    font-size: 1.2em;
+    font-weight: bold;
+    padding: 15px 30px;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(233, 30, 99, 0.3);
+  }
+  #start-btn:hover { background-color: #c2185b; }
+</style>
+
+<div id="ocean-game-app">
+  <h2>Ocean Guardian: L3 Adventure</h2>
+  
+  <div id="start-overlay">
+    <h3 style="color: #007bb5; margin-bottom: 20px;">🔊 Turn on your volume!</h3>
+    <button id="start-btn" onclick="startGame()">Start Adventure 啟動冒險</button>
+  </div>
+
+  <div id="game-text-container"></div>
+  <div id="game-buttons-container"></div>
+</div>
+
+<script>
+  const synth = window.speechSynthesis;
+  let adventureLog = []; // 建立一個空陣列來記錄玩家的選擇歷程
+
+  function speakText(text, callback) {
+    synth.cancel(); 
+    if (!text) {
+      if (callback) callback();
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-US';
+    utterance.rate = 0.85; 
+    
+    if (callback) {
+      utterance.onend = callback;
+      utterance.onerror = callback;
+    }
+    synth.speak(utterance);
+  }
+
+  const storyData = {
+    'Start': {
+      en: "I'm just a high school freshman chilling by the beach when I see a turtle that is trapped in a ghost net. It's totally shocking!",
+      zh: "我只是個剛上高一的學生，在海邊耍廢時，看到一隻海龜被廢棄漁網纏住。這幕真的觸目驚心！",
+      choices: [
+        { en: "Save it right now.", zh: "立刻去救牠", target: 'Rescue' },
+        { en: "Call the experts.", zh: "打電話叫專家", target: 'Expert' },
+        { en: "Take a video for IG.", zh: "錄影發限動求救", target: 'Expert' }
+      ]
+    },
+    'Rescue': {
+      en: "After I free the turtle, I find the net is super heavy. I regard this kind of net as a sea killer. It's a huge source of pollution.",
+      zh: "救出海龜後，我發現這漁網有夠重。我一直將這種漁網視為海洋殺手。它是超級嚴重的污染源。",
+      choices: [
+        { en: "Look for more nets.", zh: "沿著海灘找更多網", target: 'Beach' },
+        { en: "Track the ship.", zh: "追蹤那艘漁船", target: 'Ship' },
+        { en: "Show it to my teacher.", zh: "拿給自然老師看", target: 'Expert' }
+      ]
+    },
+    'Expert': {
+      en: "The expert tells me that 46 percent of ocean waste is fishing nets. The news has totally blown me away! This has a crazy impact on the sea.",
+      zh: "專家跟我說，海洋垃圾有 46% 都是漁網，這真相讓我大開眼界！這對海洋有超大的影響。",
+      choices: [
+        { en: "Join the research team.", zh: "加入研究小組", target: 'Research' },
+        { en: "Go to the local market.", zh: "去逛逛魚市場", target: 'Market' },
+        { en: "Go back to the beach.", zh: "回到海邊看看", target: 'Beach' }
+      ]
+    },
+    'Beach': {
+      en: "Picking up straws is not enough. I must stay calm. Plastic straws are not the main source of garbage.",
+      zh: "光撿吸管根本是杯水車薪。我必須保持冷靜。塑膠吸管根本不是最主要的垃圾來源。",
+      choices: [
+        { en: "Study laws for a report.", zh: "為了學校報告查法規", target: 'Research' },
+        { en: "Investigate fishing.", zh: "調查工業捕魚", target: 'Ship' },
+        { en: "Ask the market vendors.", zh: "去問魚市場老闆", target: 'Market' }
+      ]
+    },
+    'Ship': {
+      en: "I find a boat doing illegal fishing. Fishers who hunt tuna often view dolphins as enemies.",
+      zh: "我發現一艘正在非法捕魚的船。那些抓鮪魚的漁民經常將海豚視為敵人。",
+      choices: [
+        { en: "Sneak on board.", zh: "偷偷潛入船上", target: 'OnBoard' },
+        { en: "Take photos with my phone.", zh: "用手機拍照存證", target: 'Evidence' },
+        { en: "Yell at them from shore.", zh: "在岸上對他們大喊", target: 'Danger' }
+      ]
+    },
+    'Market': {
+      en: "The market is full of tuna. According to a report, overfishing breaks the balance of nature.",
+      zh: "市場裡到處都是鮪魚。根據我看過的報告，過度捕撈正破壞大自然的生態平衡。",
+      choices: [
+        { en: "Check how fish farms work.", zh: "調查養殖漁業", target: 'Farm' },
+        { en: "Talk to seafood buyers.", zh: "跟買菜的阿姨聊天", target: 'Choice' },
+        { en: "Tell my classmates.", zh: "回學校告訴同學", target: 'Education' }
+      ]
+    },
+    'Research': {
+      en: "My research shows that the global appetite for seafood becomes a serious problem. It's like a chain reaction!",
+      zh: "我的研究顯示，人類對海鮮的食欲造成了嚴重的危機。這簡直是唇亡齒寒的連鎖效應！",
+      choices: [
+        { en: "Advocate for ocean laws.", zh: "倡議設立法律", target: 'End_Law' },
+        { en: "Do a presentation in class.", zh: "在班會課上台報告", target: 'Education' },
+        { en: "Start a Meatless Monday.", zh: "開始推行週一無肉日", target: 'End_Vegan' }
+      ]
+    },
+    'OnBoard': {
+      en: "I find huge nets which make up 46% of the Garbage Patch. This is the 'Real Big Boss' from the video!",
+      zh: "我在船上發現了構成垃圾帶 46% 的巨大漁網。這就是課文影片裡說的大魔王！",
+      choices: [
+        { en: "Hide in the cabin.", zh: "躲進船艙發抖", target: 'Danger' },
+        { en: "Release the trapped fish.", zh: "放走被抓的魚群", target: 'Action' },
+        { en: "Steal their logbook.", zh: "偷走捕魚日誌", target: 'Evidence' }
+      ]
+    },
+    'Evidence': {
+      en: "I got the photos! Your photos will have a positive impact on ocean protection. I'm practically a detective.",
+      zh: "我拍到照片了！這些照片會對海洋保護有正面的影響。我簡直就是個偵探。",
+      choices: [
+        { en: "Send them to the news.", zh: "傳給新聞台爆料", target: 'End_Hero' },
+        { en: "Send them to the police.", zh: "報警處理", target: 'End_Law' },
+        { en: "Post them on TikTok.", zh: "發 TikTok 讓它爆紅", target: 'End_Hero' }
+      ]
+    },
+    'Farm': {
+      en: "Fish farms are super crowded. Farmers use chemicals in crowded farms to keep fish healthy. Gross!",
+      zh: "養殖場超級擁擠。為了保持魚群健康，漁民必須在池子裡加化學物質。好噁！",
+      choices: [
+        { en: "Expose this risk.", zh: "揭發化學污染風險", target: 'End_Safe' },
+        { en: "Find eco-solutions.", zh: "尋找更環保的解方", target: 'Choice' },
+        { en: "Tell my mom to stop buying.", zh: "叫我媽別買這種魚", target: 'End_Green' }
+      ]
+    },
+    'Choice': {
+      en: "Please think twice before ordering lunch. You can help the sea remain beautiful.",
+      zh: "點午餐前請三思！你的選擇能讓海洋保持美麗。",
+      choices: [
+        { en: "Eat less seafood.", zh: "少吃點海鮮", target: 'End_Vegan' },
+        { en: "Support eco-friendly fish.", zh: "只買永續的魚", target: 'End_Green' },
+        { en: "Convince my best friends.", zh: "說服死黨跟我一起行動", target: 'Education' }
+      ]
+    },
+    'Education': {
+      en: "I tell my classmates that reducing waste is a good solution. This impacts our future!",
+      zh: "我告訴同學，減少垃圾是個超棒的解決方法。這會影響我們的未來！",
+      choices: [
+        { en: "Lead a school campaign.", zh: "在學校發起連署", target: 'End_Hero' },
+        { en: "Write a review online.", zh: "在網路上寫評論", target: 'End_Green' },
+        { en: "Start an eco-club.", zh: "在學校創立環保社團", target: 'End_Law' }
+      ]
+    },
+    'Action': {
+      en: "I feel nervous while cutting the nets to solve the problem. My hands are shaking!",
+      zh: "我偷偷割破漁網解決問題，但我感到超級緊張。我的手都在抖！",
+      choices: [
+        { en: "Jump into the sea to escape.", zh: "直接跳海逃生", target: 'End_Hero' },
+        { en: "Oops, I get caught.", zh: "糟糕，我被抓住了", target: 'Danger' },
+        { en: "Hide inside a barrel.", zh: "躲進旁邊的空桶子", target: 'Danger' }
+      ]
+    },
+    'Danger': {
+      en: "The fishers spot me! The situation becomes dangerous! I am in a lot of trouble.",
+      zh: "我被漁民發現了！情況變得超危險！我惹上大麻煩了。",
+      choices: [
+        { en: "Run away super fast.", zh: "拔腿就跑 (重來)", target: 'Start' },
+        { en: "Give up and cry.", zh: "放棄抵抗 (哭出來)", target: 'End_Sad' },
+        { en: "Apologize and leave.", zh: "道歉並馬上離開", target: 'End_Sad' }
+      ]
+    },
+    // Endings
+    'End_Hero': { isEnding: true, en: "[Hero] Your action is seen as a legend in our school!", zh: "【結局：校園英雄】你揭發真相的舉動被全校視為傳奇！" },
+    'End_Green': { isEnding: true, en: "[Green] You reduced the harm to the ocean. Small steps count!", zh: "【結局：綠色吃貨】你學會聰明消費，減少了對海洋的傷害。" },
+    'End_Safe': { isEnding: true, en: "[Safe] People are blown away by the truth of fish farms.", zh: "【結局：食安小尖兵】你讓大家知道養殖魚的秘密，大開眼界！" },
+    'End_Vegan': { isEnding: true, en: "[Friend] This has a great impact on the balance of nature.", zh: "【結局：海洋好麻吉】你選擇多吃蔬食。這對生態平衡有巨大影響。" },
+    'End_Law': { isEnding: true, en: "[Law] You helped pass rules which keep the ocean safe. So cool!", zh: "【結局：規則大師】你促成法規改變讓海洋保持安全。太酷了！" },
+    'End_Sad': { isEnding: true, en: "[Sad] If we do nothing, the ocean remains broken forever.", zh: "【結局：GG的海洋】如果什麼都不做，海洋將永遠保持崩壞。" }
+  };
+
+  function handleChoiceClick(btn, choice, currentNodeId) {
+    // 禁用所有按鈕
+    const allBtns = document.querySelectorAll('.choice-btn');
+    allBtns.forEach(b => b.disabled = true);
+    
+    btn.classList.add('playing-audio');
+    
+    // 🌟 將當前節點與玩家的選擇寫入歷程紀錄
+    adventureLog.push({
+      storyEn: storyData[currentNodeId].en,
+      choiceEn: choice.en
+    });
+    
+    // 唸完選項後跳轉
+    speakText(choice.en, function() {
+      renderNode(choice.target);
+    });
+  }
+
+  function renderNode(nodeId) {
+    const node = storyData[nodeId];
+    const textContainer = document.getElementById('game-text-container');
+    const btnContainer = document.getElementById('game-buttons-container');
+    
+    textContainer.innerHTML = '';
+    btnContainer.innerHTML = '';
+
+    textContainer.innerHTML = `
+      <div class="story-en">${node.en}</div>
+      <div class="story-zh">${node.zh}</div>
+    `;
+
+    speakText(node.en);
+
+    if (node.isEnding) {
+      // 🌟 自動生成歷程回顧 HTML
+      let historyHtml = `
+        <div class="history-log">
+          <b style="color: #007bb5; font-size: 1.1em;">📖 Your Adventure Log (你的冒險歷程)</b>
+          <p style="color: #666; font-size: 0.9em; margin-top: 5px;">*你剛剛走過了這 ${adventureLog.length} 步：</p>
+          <ul>
+      `;
+      adventureLog.forEach((log, index) => {
+        historyHtml += `
+          <li>
+            <span style="color:#004d40;">${log.storyEn}</span><br>
+            <b style="color:#00838f;">➡ You chose:</b> ${log.choiceEn}
+          </li>
+        `;
+      });
+      historyHtml += `</ul></div>`;
+
+      // 將歷程與 Padlet 任務一起渲染
+      const missionHtml = `
+        ${historyHtml}
+        <div class="padlet-mission">
+          <b>🏆 Final Mission: Padlet 任務</b><br><br>
+          請從上面的<b>「Adventure Log」</b>中，挑出 <b>3 個節點句子</b>，並確保主詞是<b>「I」</b> (如果有看到 You 的記得改掉喔！)。<br><br>
+          請到 Padlet 分享你的「結局 (Ending)」與「3 個句子」，並附上你的<b>「朗讀錄音」</b>！<br><br>
+          <a href="https://padlet.com/mlvsmlc/ae-sea-guardian-interactive-story-25pvs1g9dysxt688" target="_blank" class="padlet-link-btn">🚀 前往 Padlet 解任務</a>
+        </div>
+      `;
+      textContainer.innerHTML += missionHtml;
+      
+      const restartBtn = document.createElement('button');
+      restartBtn.className = 'choice-btn';
+      restartBtn.style.backgroundColor = '#757575';
+      restartBtn.innerHTML = `<b>Play Again</b><br><span style="font-size: 0.9em">重新玩一次</span>`;
+      restartBtn.onclick = () => {
+        synth.cancel(); 
+        adventureLog = []; // 🌟 重玩時清空紀錄
+        renderNode('Start');
+      };
+      btnContainer.appendChild(restartBtn);
+
+    } else {
+      node.choices.forEach(choice => {
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn';
+        btn.innerHTML = `<b>🔊 ${choice.en}</b><br><span style="font-size: 0.9em">${choice.zh}</span>`;
+        btn.onclick = () => handleChoiceClick(btn, choice, nodeId);
+        btnContainer.appendChild(btn);
+      });
+    }
+  }
+
+  function startGame() {
+    document.getElementById('start-overlay').style.display = 'none';
+    adventureLog = []; // 初始化歷程
+    speakText("Let's go!", function() {
+      renderNode('Start');
+    });
+  }
+</script>
